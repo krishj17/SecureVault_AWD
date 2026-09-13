@@ -5,20 +5,23 @@ import authRouter from './routes/authRoutes.js';
 import vaultRouter from './routes/vaultRoutes.js';
 import { protectRoute } from './middleware/authMiddleware.js';
 import vaultItemRouter from './routes/vaultItemRoutes.js';
-import { startVaultWorker } from './utils/vaultWorker.js';
+import { startVaultCron } from "./jobs/vaultCron.js";
+import { accessReleasedVault } from './controllers/vaultController.js';
 
 const app = express();
 
 // Connect the database.
-connectDB().then(() => {
-    startVaultWorker(); // ✅ Start automation worker once DB is connected
-});
+connectDB();
 
 // Middleware's
 app.use(express.json());
 
+// Start corn jobs
+startVaultCron();
+
 // API Routes
 app.use('/api/auth', authRouter);
+app.get("/access/:id", accessReleasedVault);
 
 // Protected routes
 app.use(protectRoute); // All routes below this line, are automatically protected.

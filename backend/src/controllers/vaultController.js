@@ -1,4 +1,7 @@
+import User from "../models/User.js";
 import { Vault } from "../models/Vault.js";
+import { getNextCheckAt } from "../utils/vaultTime.js";
+import bcrypt from "bcryptjs";
 
 export const getAllVault = async (req, res) => {
     try {
@@ -32,14 +35,8 @@ export const createVault = async (req, res) => {
         const { name, recipients, checkInInterval, gracePeriod } = req.body;
         const userId = req.user;
 
-        console.log("Data received from frontend: ", name, checkInInterval, gracePeriod);
-        console.log("Current User: ", userId);
-
         const now = new Date();
-        const nextCheckAt = new Date(now);
-        nextCheckAt.setDate(
-            nextCheckAt.getDate() + Number(checkInInterval)
-        );
+        const nextCheckAt = getNextCheckAt(checkInInterval);
 
         // Create new vault.
         const newVault = new Vault({
@@ -52,7 +49,6 @@ export const createVault = async (req, res) => {
             nextCheckAt: nextCheckAt
         });
         await newVault.save();
-        console.log(newVault);
 
         res.status(201).json({message: "Vault created successfully.", vault: newVault});
     } catch (error) {
@@ -81,20 +77,12 @@ export const updateVault = async (req, res) => {
         // If checkInInterval changes, recalculate nextCheckAt.
         if (checkInInterval !== undefined) {
             vault.checkInInterval = checkInInterval;
-
-            const baseDate = vault.lastActiveAt ? new Date(vault.lastActiveAt) : new Date();
-            const updatedNextCheckAt = new Date(baseDate);
-            updatedNextCheckAt.setDate(updatedNextCheckAt.getDate() + Number(checkInInterval));
-            
-            vault.nextCheckAt = updatedNextCheckAt;
+            vault.nextCheckAt = getNextCheckAt(checkInInterval);
         }
 
         await vault.save();
 
-        res.status(200).json({
-            message: "Vault updated successfully.",
-            vault
-        });
+        res.status(200).json({message: "Vault updated successfully.", vault});
     } catch (error) {
         console.log("Error in updateVault: ", error);
         res.status(500).json({ message: "Server error while updating vault." });
@@ -112,9 +100,7 @@ export const deleteVault = async (req, res) => {
             return res.status(404).json({ message: "Vault not found or unauthorized." });
         }
 
-        res.status(200).json({
-            message: "Vault and all its nested items deleted successfully."
-        });
+        res.status(200).json({message: "Vault and all its nested items deleted successfully."});
     } catch (error) {
         console.log("Error in deleteVault: ", error);
         res.status(500).json({ message: "Server error while deleting vault." });
@@ -133,10 +119,14 @@ export const checkInVault = async (req, res) => {
             return res.status(404).json({ message: "Vault not found." });
         }
 
-        // Compute the new dates.
+        // If vault is released, exit with error.
+        if (vault.status === "released") {
+            return res.status(400).json({message: "Released vault cannot be checked in."});
+        }
+
+        // Compute the new checkin date.
         const now = new Date();
-        const newNextCheckAt = new Date(now);
-        newNextCheckAt.setDate(now.getDate() + Number(vault.checkInInterval));
+        const newNextCheckAt = getNextCheckAt(vault.checkInInterval);
 
         // Update status and dates to reset the timer.
         vault.status = 'active';
@@ -145,17 +135,57 @@ export const checkInVault = async (req, res) => {
         
         // Clear out any grace period boundaries, if there.
         vault.gracePeriodEndsAt = undefined; 
-        vault.tokenHash = undefined;
-        vault.releasedAt = undefined;
 
         await vault.save();
 
-        res.status(200).json({
-            message: "Check-in successful! Vault timer has been reset.",
-            vault
-        });
+        res.status(200).json({message: "Check-in successful! Vault timer has been reset.", vault});
     } catch (error) {
         console.log("Error in checkInVault: ", error);
         res.status(500).json({ message: "Server error during vault check-in." });
     }
+};
+
+// Vault access by recipients handler.
+export const accessReleasedVault = async (req, res) => {
+    try {
+        const vaultId = req.params.id;
+        const { token } = req.query;
+
+        // Verify if token is passed.
+        if (!token) {
+            return res.status(401).json({message: "Access token is required."});
+        }
+
+        // Find the vault.
+        const vault = await Vault.findById(vaultId);
+
+        if (!vault) return res.status(404).json({message: "Vault not found."});
+
+        // Check if vault is released.
+        if (vault.status !== "released") {
+            return res.status(403).json({message: "Vault has not been released."});
+        }
+
+        // Verify token.
+        const tokenIsValid = await bcrypt.compare(token, vault.tokenHash);
+
+        if (!tokenIsValid) {
+            return res.status(401).json({message: "Invalid access token."});
+        }
+
+        // Token is valid.
+        res.status(200).json({
+            message: "Vault access granted.",
+            vault: {
+                id: vault._id,
+                name: vault.name,
+                recipients: vault.recipients,
+                items: vault.items,
+                releasedAt: vault.releasedAt
+            }
+        });
+    } catch (error) {
+        console.log("Error in accessReleasedVault:", error);
+        res.status(500).json({message: "Server error while accessing vault."});
+    };
 };
