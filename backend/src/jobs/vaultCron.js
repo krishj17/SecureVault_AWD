@@ -57,7 +57,7 @@ const checkVaults = async () => {
 
             await vault.save();
 
-            const accessUrl = `${process.env.CLIENT_URL}/access/${vault._id}?token=${token}`;
+            const accessUrl = `${process.env.CLIENT_URL}/vault/access/${vault._id}?token=${token}`;
             console.log("Recipient access URL:", accessUrl);
 
             console.log(`[Corn] Vault "${vault.name}" released.`);

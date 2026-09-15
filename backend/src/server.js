@@ -1,5 +1,7 @@
 import 'dotenv/config'
 import express from 'express';
+import cookieParser from 'cookie-parser';
+import cors from 'cors';
 import connectDB from './config/db.js';
 import authRouter from './routes/authRoutes.js';
 import vaultRouter from './routes/vaultRoutes.js';
@@ -10,11 +12,20 @@ import { accessReleasedVault } from './controllers/vaultController.js';
 
 const app = express();
 
+// Cors middleware
+app.use(
+    cors({
+        origin: "http://localhost:5173",
+        credentials: true, // Allow cookies
+    })
+);
+
 // Connect the database.
 connectDB();
 
 // Middleware's
 app.use(express.json());
+app.use(cookieParser());
 
 // Start corn jobs
 startVaultCron();

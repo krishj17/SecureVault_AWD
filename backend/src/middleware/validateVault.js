@@ -6,8 +6,8 @@ export const ValidateCreateVault = (req, res, next) => {
 
     if (!name) errors.push("Vault name is required.");
     if (!recipients || recipients.length === 0) errors.push("You must add at least one recipient email.");
-    if (!checkInInterval) errors.push("Check-in Interval is required (in days).");
-    if (!gracePeriod) errors.push("Grace Period is required (in days).");
+    if (!checkInInterval) errors.push("Check-in Interval is required.");
+    if (!gracePeriod) errors.push("Grace Period is required.");
 
     // Throw error
     if (errors.length > 0){
