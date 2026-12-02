@@ -30,7 +30,7 @@ button {
     width: 100%;
     max-width: 1100px;
     margin: 0 auto;
-    padding: 0 20px;
+    padding-inline: 20px;
 }
 
 .card {
@@ -86,4 +86,31 @@ button {
 
 .link:hover {
     text-decoration: underline;
+}
+
+
+
+/* Background ambient glow */
+.ambient-glow {
+    position: fixed;
+    width: 450px;
+    height: 450px;
+    border-radius: 50%;
+    background: rgba(96, 165, 250, 0.150);
+    filter: blur(100px);
+    pointer-events: none;
+    z-index: 0;
+    animation: glowMove 18s ease-in-out infinite alternate;
+}
+
+@keyframes glowMove {
+    0% {
+        transform: translate(0, 0);
+    }
+    50% {
+        transform: translate(250px, 100px);
+    }
+    100% {
+        transform: translate(80px, 250px);
+    }
 }

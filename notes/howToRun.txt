@@ -1,0 +1,6 @@
+
+cd SecureVault_AWD/backend
+npm run dev
+
+cd SecureVault_AWD/frontend
+npm run dev

@@ -81,7 +81,7 @@ const checkVaults = async () => {
 
 // Run Corn job.
 export const startVaultCron = () => {
-    cron.schedule("* * * * *", async () => {
+    cron.schedule("*/30 * * * * *", async () => {
         console.log("Checking vault statuses...");
         await checkVaults();
     });
